@@ -13,13 +13,18 @@ use ff_format::PixelFormat;
 
 // Wifi
 // const ADDR: &str = "10.42.0.1:1234";
-// const WIDTH: usize = 960;
-// const HEIGHT: usize = 540;
+// const WIDTH: usize = 960 / 4;
+// const HEIGHT: usize = 540 / 4;
 
 // Ethernet direct
-const ADDR: &str = "10.10.10.2:1234";
-const WIDTH: usize = 1280;
-const HEIGHT: usize = 720;
+const ADDR: &str = "flood.c3pixelflut.de:1337";
+const WIDTH: usize = 1920;
+const HEIGHT: usize = 1080;
+
+// Ethernet direct
+// const ADDR: &str = "10.10.10.2:1234";
+// const WIDTH: usize = 1280;
+// const HEIGHT: usize = 720;
 
 // local
 // const ADDR: &str = "0.0.0.0:1234";
@@ -71,18 +76,21 @@ fn main() -> std::io::Result<()> {
     tcp.write_all(encoded).unwrap();
     drop(encoder);
 
-    let mut video_decoder = VideoDecoder::open("./assets/WING IT!.mkv")
-        .output_format(PixelFormat::Rgb24)
-        .hardware_accel(HardwareAccel::None)
-        .output_width(WIDTH as u32)
-        .thread_count(std::thread::available_parallelism().unwrap().into())
-        .build()
-        .unwrap();
+    // let mut video_decoder = VideoDecoder::open("/home/nika/media/movies_and_shows/Dynamo DREAM [tmdbid-254183]/Season 01/Dynamo Dream S01E01.mkv")
+    //     .output_format(PixelFormat::Rgb24)
+    //     .hardware_accel(HardwareAccel::None)
+    //     .output_width(WIDTH as u32)
+    //     .thread_count(std::thread::available_parallelism().unwrap().into())
+    //     .build()
+    //     .unwrap();
 
-    let first_frame = video_decoder.decode_one().unwrap().unwrap();
-    let width = first_frame.width() as u16;
-    let height = first_frame.height() as u16;
-    writeln!(tcp, "OFFSET {} {}", (1920 - width) / 2, (1080 - height) / 2).unwrap();
+    // let first_frame = video_decoder.decode_one().unwrap().unwrap();
+    // let width = first_frame.width() as u16;
+    // let height = first_frame.height() as u16;
+    writeln!(tcp, "OFFSET {} {}", 0, 1080).unwrap();
+
+    let width = WIDTH as u16;
+    let height = HEIGHT as u16;
 
     let swapchain = SwapChain::new(
         (
@@ -100,25 +108,25 @@ fn main() -> std::io::Result<()> {
         move |(pixels, encoder)| {
             let t = start.elapsed();
 
-            let frame = loop {
-                let Some(frame) = video_decoder.decode_one().unwrap() else {
-                    video_decoder
-                        .seek(Duration::ZERO, SeekMode::Keyframe)
-                        .unwrap();
-                    start = Instant::now();
-                    break video_decoder.decode_one().unwrap().unwrap();
-                };
-                let frame_time = frame.timestamp().as_duration();
+            // let frame = loop {
+            //     let Some(frame) = video_decoder.decode_one().unwrap() else {
+            //         video_decoder
+            //             .seek(Duration::ZERO, SeekMode::Keyframe)
+            //             .unwrap();
+            //         start = Instant::now();
+            //         break video_decoder.decode_one().unwrap().unwrap();
+            //     };
+            //     let frame_time = frame.timestamp().as_duration();
+            //     if frame_time >= t {
+            //         break frame;
+            //     }
+            // };
+            // let data = frame.data_ref().unwrap();
+            // pixels.as_slice_mut().copy_from_slice(data.as_chunks().0);
 
-                if frame_time >= t {
-                    break frame;
-                }
-            };
-            let data = frame.data_ref().unwrap();
-
-            pixels.as_slice_mut().copy_from_slice(data.as_chunks().0);
-
+            render(pixels, t.as_secs_f32());
             encoder.encode(pixels);
+            // start = Instant::now();
         },
         |(_, encoder)| {
             tcp.write_all(encoder.cache()).unwrap();
